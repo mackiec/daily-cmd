@@ -70,6 +70,14 @@ enum TerminalApp: String, CaseIterable, Identifiable {
     static var detected: TerminalApp { TerminalApp.iterm.installed ? .iterm : .terminal }
 }
 
+// Where a project's to-dos are kept. The Inbox always uses cmd's own list, since it isn't a project.
+enum TodoStore: String, CaseIterable, Identifiable {
+    case cmd, tern
+    var id: String { rawValue }
+    var name: String { self == .cmd ? "cmd's own list" : "Tern boards" }
+    var file: String { self == .cmd ? ".cmd/todo.md" : "TODO.md" }
+}
+
 // Settings the first-run picker and the settings section edit. Saved as they change.
 final class Prefs: ObservableObject {
     static let shared = Prefs()
@@ -78,7 +86,8 @@ final class Prefs: ObservableObject {
     @Published var projectsRoot: URL { didSet { d.set(projectsRoot.path, forKey: "projectsRoot") } }
     @Published var agent: Agent { didSet { d.set(agent.rawValue, forKey: "agent") } }
     @Published var terminal: TerminalApp { didSet { d.set(terminal.rawValue, forKey: "terminal") } }
-    // add the "to-dos and links live in .cmd/" line to a project's AGENTS.md (creating it if needed)
+    @Published var todoStore: TodoStore { didSet { d.set(todoStore.rawValue, forKey: "todoStore") } }
+    // add the line that points agents at a project's to-dos and links to its AGENTS.md (creating it if needed)
     @Published var agentsPointer: Bool { didSet { d.set(agentsPointer, forKey: "agentsPointer") } }
     @Published var setupDone: Bool { didSet { d.set(setupDone, forKey: "setupDone") } }
 
@@ -87,6 +96,7 @@ final class Prefs: ObservableObject {
             ?? Prefs.folderCandidates().first ?? Env.home.appendingPathComponent("Projects", isDirectory: true)
         agent = Agent(rawValue: d.string(forKey: "agent") ?? "") ?? .detected
         terminal = TerminalApp(rawValue: d.string(forKey: "terminal") ?? "") ?? .detected
+        todoStore = TodoStore(rawValue: d.string(forKey: "todoStore") ?? "") ?? .cmd
         agentsPointer = d.object(forKey: "agentsPointer") as? Bool ?? true
         setupDone = d.bool(forKey: "setupDone")
     }

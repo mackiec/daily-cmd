@@ -17,7 +17,7 @@ final class AppModel: ObservableObject {
     // Called every time the panel opens and after every change: agents may have edited the files since.
     func refresh() {
         projects = pinnedFirst(Projects.scan())
-        inbox = Bucket(todos: Notes.todos(in: Scope.inbox.dir), refs: Notes.refs(in: Scope.inbox.dir))
+        inbox = Bucket(todos: Notes.todos(in: .inbox), refs: Notes.refs(in: Scope.inbox.dir))
     }
 
     func isPinned(_ p: Project) -> Bool { pinned.contains(p.id) }

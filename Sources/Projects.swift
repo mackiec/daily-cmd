@@ -23,9 +23,9 @@ enum Projects {
         else { return [] }
         return entries.compactMap { url -> Project? in
             guard let v = try? url.resourceValues(forKeys: Set(keys)), v.isDirectory == true else { return nil }
-            let dir = Notes.dir(for: url)
+            let s = Scope(project: url)
             return Project(url: url, lastSession: lastSession(url, prefs.agent), modified: v.contentModificationDate ?? .distantPast,
-                           todos: Notes.todos(in: dir), refs: Notes.refs(in: dir))
+                           todos: Notes.todos(in: s), refs: Notes.refs(in: s.dir))
         }
         .sorted { $0.activity > $1.activity }
     }

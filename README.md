@@ -17,7 +17,7 @@ The Mac tab is built on [baa](https://github.com/selviarora/baa) by Selvi Arora.
 ## What does it do?
 
 - **Projects.** Lists every folder in your projects folder, with the newest activity first. Click one to open it in Terminal or iTerm2 with your coding agent started. If the agent has an earlier session there, cmd continues it. Right-click to pin a project to the top, start a fresh session, or open it in Finder.
-- **To-do.** Type a to-do and press Return. It goes to the Inbox, or to a project if you add `@name` (for example, `fix the photo grid @garden`). Tick items off; done items stay visible for a week.
+- **To-do.** Type a to-do and press Return. It goes to the Inbox, or to a project if you add `@name` (for example, `fix the photo grid @garden`). Tick items off; done items stay visible for a week. A project's to-dos can live in cmd's own list or in a Tern board (`TODO.md`); pick one in settings.
 - **Refs.** Paste a link and press Return. cmd fetches the page title. Any words after the link become a note.
 - **Mac.** Free RAM in the menu bar, and the stuff quietly eating it: dev servers an agent left running, idle apps, and processes stuck burning CPU, each freed in one click. Dev junk on disk (old builds, package caches) can be cleared the same way. This part is built on [baa](https://github.com/selviarora/baa) by Selvi Arora.
 
@@ -72,8 +72,8 @@ cmd never asks for, or looks in, Desktop, Documents, Downloads, Pictures, Music 
 | What | Where |
 |---|---|
 | Inbox to-dos and links | `~/.cmd/todo.md`, `~/.cmd/refs.md` |
-| A project's to-dos and links | `<project>/.cmd/todo.md`, `<project>/.cmd/refs.md` |
-| Keeping those out of git | adds `.cmd/` to `<project>/.git/info/exclude` (git's local-only ignore list, so there's nothing to commit) |
+| A project's to-dos and links | `<project>/.cmd/todo.md`, `<project>/.cmd/refs.md`. With Tern boards picked in settings, to-dos go in `<project>/TODO.md` instead. |
+| Keeping those out of git | adds `.cmd/` to `<project>/.git/info/exclude` (git's local-only ignore list, so there's nothing to commit). A `TODO.md` board is listed there too, but only if cmd created it. |
 | Pointing agents at them | one line in `<project>/AGENTS.md`, created if missing. Turn this off in settings. |
 | Settings | macOS defaults, domain `xyz.mackiec.cmd` |
 
@@ -96,7 +96,7 @@ launchctl bootout gui/$(id -u)/xyz.mackiec.cmd
 rm -rf ~/Applications/cmd.app ~/Library/LaunchAgents/xyz.mackiec.cmd.plist
 ```
 
-Your notes stay where they are. To remove them too, delete `~/.cmd` and each project's `.cmd/` folder, then run `defaults delete xyz.mackiec.cmd`.
+Your notes stay where they are. To remove them too, delete `~/.cmd` and each project's `.cmd/` folder (and any `TODO.md` boards you no longer want), then run `defaults delete xyz.mackiec.cmd`.
 
 ## Working on cmd
 

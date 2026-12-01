@@ -13,7 +13,7 @@ It does four things:
 
 ## Who is it for?
 
-One person first: its author, on an 8GB MacBook. Every decision is made for that one person. It's also shareable: a first-run picker covers the parts that differ between people (projects folder, coding agent, terminal), and nothing else becomes a setting. There are no accounts and no sync.
+One person first: its author, on an 8GB MacBook. Every decision is made for that one person. It's also shareable: a first-run picker covers the parts that differ between people (projects folder, coding agent, terminal, and where a project's to-dos are kept), and nothing else becomes a setting. There are no accounts and no sync.
 
 ## What should using it feel like?
 
@@ -35,4 +35,4 @@ One person first: its author, on an 8GB MacBook. Every decision is made for that
 - Tidying `~/Projects`. That is a separate task for later.
 - The AI "which folders are safe to delete?" feature from baa, which calls Claude and may cost money.
 - A terminal command (`cmd free all` and so on).
-- Sync to the work machine or to GitHub. To-do and reference files stay local and are git-ignored.
+- Sync to the work machine or to GitHub. cmd's own to-do and reference files stay local and are git-ignored. A Tern board is the project's own `TODO.md`: cmd only git-ignores it when cmd is the one that creates it.

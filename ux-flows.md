@@ -27,11 +27,12 @@ The footer always shows free RAM. If RAM is tight and there are leftovers to fre
 
 ## First run and settings
 
-The first time the panel opens, it shows a short welcome instead of the tabs, with three pick-one lists:
+The first time the panel opens, it shows a short welcome instead of the tabs, with four pick-one lists:
 
 1. **Where your projects live:** the code folders that exist in the home folder (`~/Projects`, `~/Developer`, `~/code` and so on), plus "Choose another folder…".
 2. **Open projects with:** omp, Claude Code, Codex or Just a shell. Agents cmd can't find are marked "not found". The first one it finds is preselected.
 3. **In:** Terminal or iTerm2. iTerm2 is preselected when installed.
+4. **Project to-dos in:** cmd's own list (`.cmd/todo.md`, the default) or Tern boards (the project's `TODO.md`, which Tern opens as a board). The Inbox always uses cmd's own list. Switching doesn't move existing to-dos between the two.
 
 Below them, a **Notes for agents** switch (on by default) controls the `AGENTS.md` line. Choices save as they're picked, and **Start**, always in view at the bottom, closes the form. The gear in the footer opens the same form later as **Settings**, with **Done** instead of Start.
 
@@ -73,7 +74,7 @@ Clicking the chevron at the end of a row shows that project's open to-dos and re
 
 ### How do I work through them?
 
-- Tick the circle to complete a to-do. It moves to a collapsed **Done** group at the bottom, which lists everything ticked in the last 7 days. Untick it there to bring it back. Completed to-dos stay in the file.
+- Tick the circle to complete a to-do. It moves to a collapsed **Done** group at the bottom, which lists everything ticked in the last 7 days. Untick it there to bring it back. Completed to-dos stay in the file. Tern board cards carry no dates, so for those projects the group shows the 3 cards at the top of the board's Done lane, which is where the most recently finished ones go.
 - To move a to-do, drag it onto another group, or right-click → **Move to**. Right-click → **Delete** removes it from the file.
 - Groups: the Inbox and every project that has open to-dos, in the same order as the Projects tab. An empty Inbox is hidden when other groups have items.
 

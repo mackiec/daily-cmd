@@ -19,13 +19,16 @@ struct TodoTab: View {
         return filled.isEmpty ? Array(all.prefix(1)) : filled
     }
 
-    // ticked off in the last 7 days, newest first. Older ones stay in the files but leave the list
+    // ticked off in the last 7 days, newest first. Tern board cards carry no dates, but Tern files the newest
+    // at the top of the Done lane, so each board shows its top 3. Older ones stay in the files but leave the list
     private var done: [DoneItem] {
         let cutoff = Date().addingTimeInterval(-7 * 86400)
-        return m.scopes.flatMap { s in
+        let dated = m.scopes.filter { !$0.board }.flatMap { s in
             m.todos(s).filter { $0.done && ($0.finishedDate ?? .distantPast) >= cutoff }.map { DoneItem(scope: s, todo: $0) }
         }
         .sorted { ($0.todo.finishedDate ?? .distantPast) > ($1.todo.finishedDate ?? .distantPast) }
+        let boards = m.scopes.filter(\.board).flatMap { s in m.todos(s).filter(\.done).prefix(3).map { DoneItem(scope: s, todo: $0) } }
+        return dated + boards
     }
 
     var body: some View {

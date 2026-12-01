@@ -6,8 +6,9 @@ import Foundation
 //   - [Title](https://url) · 2026-11-26
 //     optional note
 // Dates are optional. Lines cmd doesn't recognise are kept as they are.
+// With Tern boards picked, a project's to-dos are its TODO.md instead: `## ` lanes of undated cards.
 
-// Where an item lives: the global Inbox (~/.cmd) or one project (<project>/.cmd).
+// Where an item lives: the global Inbox (~/.cmd) or one project (<project>/.cmd, or its TODO.md board for to-dos).
 struct Scope: Hashable, Identifiable {
     let project: URL?
     static let inbox = Scope(project: nil)
@@ -15,7 +16,12 @@ struct Scope: Hashable, Identifiable {
     var id: String { dir.path }
     var dir: URL { Notes.dir(for: project) }
     var name: String { project?.lastPathComponent ?? "Inbox" }
-    var todoFile: URL { dir.appendingPathComponent("todo.md") }
+    // to-dos are the project's Tern board rather than cmd's own list (Settings › Project to-dos in)
+    var board: Bool { project != nil && Prefs.shared.todoStore == .tern }
+    var todoFile: URL {
+        if board, let project { return project.appendingPathComponent("TODO.md") }
+        return dir.appendingPathComponent("todo.md")
+    }
     var refFile: URL { dir.appendingPathComponent("refs.md") }
 }
 
@@ -40,8 +46,12 @@ struct Ref: Identifiable, Hashable {
 
 enum Notes {
     static let inbox = Projects.home.appendingPathComponent(".cmd", isDirectory: true)
-    static let pointer = "Open to-dos and saved references for this project live in `.cmd/todo.md` and `.cmd/refs.md` "
+    static let cmdPointer = "Open to-dos and saved references for this project live in `.cmd/todo.md` and `.cmd/refs.md` "
         + "(local only, not in git). Read them at the start of a session; add to them when asked."
+    static let ternPointer = "Open to-dos for this project live in `TODO.md`, a Tern board: `## ` headings are lanes and cards are "
+        + "`- [ ]` items, ticked off into the Done lane. Saved references live in `.cmd/refs.md` (local only, not in git). "
+        + "Read them at the start of a session; add to them when asked."
+    static var pointer: String { Prefs.shared.todoStore == .tern ? ternPointer : cmdPointer }
 
     static func dir(for project: URL?) -> URL {
         project?.appendingPathComponent(".cmd", isDirectory: true) ?? inbox
@@ -86,8 +96,8 @@ enum Notes {
         return t.isEmpty || t.hasPrefix("- ") ? nil : t
     }
 
-    static func todos(in dir: URL) -> [Todo] {
-        lines(dir.appendingPathComponent("todo.md")).enumerated().compactMap { todo($1, at: $0) }
+    static func todos(in s: Scope) -> [Todo] {
+        lines(s.todoFile).enumerated().compactMap { todo($1, at: $0) }
     }
 
     static func refs(in dir: URL) -> [Ref] {
@@ -130,33 +140,108 @@ enum Notes {
         return ls.indices.first { ref(ls, at: $0)?.url == r.url }
     }
 
+    // MARK: Tern boards
+    // `## ` headings are lanes. A card is its `- [ ]` line plus the indented lines under it (notes, subtasks).
+
+    private static let newBoard = ["## Todo", "", "## Doing", "", "## Done"]
+
+    private static func lanes(_ ls: [String]) -> [Int] { ls.indices.filter { ls[$0].hasPrefix("## ") } }
+    private static func doneLane(_ ls: [String]) -> Int? {
+        lanes(ls).first { ls[$0].dropFirst(3).trimmingCharacters(in: .whitespaces).lowercased() == "done" }
+    }
+    private static func openLane(_ ls: [String]) -> Int? { let d = doneLane(ls); return lanes(ls).first { $0 != d } }
+    private static func lane(of i: Int, in ls: [String]) -> Int? { lanes(ls).last { $0 < i } }
+
+    private static func card(_ ls: [String], at i: Int) -> Range<Int> {
+        var end = i + 1
+        while end < ls.count, ls[end].hasPrefix("  ") || ls[end].hasPrefix("\t") { end += 1 }
+        return i..<end
+    }
+
+    // Takes a card out, along with the doubled blank line it leaves when it was its lane's only card.
+    // Returns how many lines went, so lane positions below it can be shifted.
+    private static func removeCard(_ span: Range<Int>, from ls: inout [String]) -> Int {
+        ls.removeSubrange(span)
+        let i = span.lowerBound
+        guard i > 0, i < ls.count, ls[i - 1].isEmpty, ls[i].isEmpty else { return span.count }
+        ls.remove(at: i)
+        return span.count + 1
+    }
+
+    // At the top of the lane (after its blank line) or after its last card, keeping a blank line under the heading.
+    private static func insert(_ card: [String], in ls: inout [String], lane h: Int, top: Bool) {
+        let end = ls[(h + 1)...].firstIndex { $0.hasPrefix("## ") } ?? ls.count
+        var at = h + 1
+        while at < end, ls[at].isEmpty { at += 1 }
+        if !top || at == end {
+            at = end
+            while at > h + 1, ls[at - 1].isEmpty { at -= 1 }
+        }
+        var lines = at == h + 1 ? [""] + card : card
+        if at < ls.count, ls[at].hasPrefix("## ") { lines.append("") }
+        ls.insert(contentsOf: lines, at: at)
+    }
+
+    // Open cards go to the bottom of the first lane that isn't Done; done cards to the top of Done, as Tern files them.
+    private static func addCard(_ card: [String], done: Bool, to file: URL) throws {
+        var ls = lines(file)
+        while ls.last?.isEmpty == true { ls.removeLast() }
+        if ls.isEmpty { ls = newBoard }
+        if let h = done ? doneLane(ls) ?? openLane(ls) : openLane(ls) {
+            insert(card, in: &ls, lane: h, top: done)
+        } else {
+            ls += card
+        }
+        try save(ls, file)
+    }
+
+    // MARK: to-dos
+
     static func addTodo(_ text: String, to s: Scope) throws {
-        try prepare(s)
-        try append([format(Todo(line: 0, text: text, done: false, added: today()))], to: s.todoFile, header: "# To-do")
+        try prepare(s, board: s.board)
+        let line = format(Todo(line: 0, text: text, done: false, added: s.board ? nil : today()))
+        if s.board { try addCard([line], done: false, to: s.todoFile) } else { try append([line], to: s.todoFile, header: "# To-do") }
     }
 
     static func setDone(_ t: Todo, _ done: Bool, in s: Scope) throws {
         var ls = lines(s.todoFile)
         guard let i = locate(t, in: ls), var u = todo(ls[i], at: i) else { return }
         u.done = done
-        u.finished = done ? today() : nil
-        ls[i] = format(u)
+        u.finished = done && !s.board ? today() : nil
+        guard s.board else {
+            ls[i] = format(u)
+            return try save(ls, s.todoFile)
+        }
+        let span = card(ls, at: i)
+        var moved = Array(ls[span])
+        moved[0] = format(u)
+        let from = lane(of: i, in: ls)
+        guard let to = done ? doneLane(ls) : openLane(ls), to != from else {
+            ls.replaceSubrange(span, with: moved)
+            return try save(ls, s.todoFile)
+        }
+        let gone = removeCard(span, from: &ls)
+        insert(moved, in: &ls, lane: to > i ? to - gone : to, top: true)
         try save(ls, s.todoFile)
     }
 
     static func deleteTodo(_ t: Todo, in s: Scope) throws {
         var ls = lines(s.todoFile)
         guard let i = locate(t, in: ls) else { return }
-        ls.remove(at: i)
+        if s.board { _ = removeCard(card(ls, at: i), from: &ls) } else { ls.remove(at: i) }
         try save(ls, s.todoFile)
     }
 
+    // A card's notes and subtasks travel with it. Dates don't go onto a board, where Tern would show them in the title.
     static func moveTodo(_ t: Todo, from a: Scope, to b: Scope) throws {
         guard a != b else { return }
         let ls = lines(a.todoFile)
-        guard let i = locate(t, in: ls), let cur = todo(ls[i], at: i) else { return }
-        try prepare(b)
-        try append([format(cur)], to: b.todoFile, header: "# To-do")
+        guard let i = locate(t, in: ls), var cur = todo(ls[i], at: i) else { return }
+        var moved = a.board ? Array(ls[card(ls, at: i)]) : [ls[i]]
+        if b.board { cur.added = nil; cur.finished = nil }
+        moved[0] = format(cur)
+        try prepare(b, board: b.board)
+        if b.board { try addCard(moved, done: cur.done, to: b.todoFile) } else { try append(moved, to: b.todoFile, header: "# To-do") }
         try deleteTodo(cur, in: a)
     }
 
@@ -192,37 +277,45 @@ enum Notes {
 
     // MARK: project setup
 
-    // Before a project's first item: create .cmd/, keep it out of git (local-only exclude list),
-    // and point agents at it from AGENTS.md (creating the file if there isn't one).
+    // Before a scope's first item: create .cmd/ (not needed for a board: TODO.md sits in the project itself), keep
+    // cmd's files out of git (local-only exclude list), and point agents at them from AGENTS.md (creating the file
+    // if there isn't one). A TODO.md that already exists is the project's own, so git is only told about one cmd creates.
     // Safe to run every time: each step checks first.
-    static func prepare(_ s: Scope) throws {
+    static func prepare(_ s: Scope, board: Bool = false) throws {
         let fm = FileManager.default
-        try fm.createDirectory(at: s.dir, withIntermediateDirectories: true)
+        let creatingBoard = board && !fm.fileExists(atPath: s.todoFile.path)
+        if !board { try fm.createDirectory(at: s.dir, withIntermediateDirectories: true) }
         guard let p = s.project else { return }
 
         var isDir: ObjCBool = false
         let git = p.appendingPathComponent(".git")
         if fm.fileExists(atPath: git.path, isDirectory: &isDir), isDir.boolValue {
-            let info = git.appendingPathComponent("info", isDirectory: true)
-            try fm.createDirectory(at: info, withIntermediateDirectories: true)
-            let exclude = info.appendingPathComponent("exclude")
-            let cur = (try? String(contentsOf: exclude, encoding: .utf8)) ?? ""
-            let listed = cur.split(separator: "\n").contains { [".cmd", ".cmd/", "/.cmd", "/.cmd/"].contains($0.trimmingCharacters(in: .whitespaces)) }
-            if !listed {
-                try (cur + (cur.isEmpty || cur.hasSuffix("\n") ? "" : "\n") + ".cmd/\n").write(to: exclude, atomically: false, encoding: .utf8)
-            }
+            if !board { try exclude(".cmd/", known: [".cmd", ".cmd/", "/.cmd", "/.cmd/"], in: git) }
+            if creatingBoard { try exclude("/TODO.md", known: ["TODO.md", "/TODO.md"], in: git) }
         }
 
         guard Prefs.shared.agentsPointer else { return }
         let agents = p.appendingPathComponent("AGENTS.md")
+        // not atomic: an atomic write would replace a symlinked AGENTS.md with a plain file
         if let cur = try? String(contentsOf: agents, encoding: .utf8) {
-            if !cur.contains(".cmd/todo.md") {
+            guard !cur.contains(pointer) else { return }
+            if let old = [cmdPointer, ternPointer].first(where: cur.contains) {
+                try cur.replacingOccurrences(of: old, with: pointer).write(to: agents, atomically: false, encoding: .utf8)
+            } else if !cur.contains(Prefs.shared.todoStore.file) {
                 let sep = cur.isEmpty ? "" : cur.hasSuffix("\n\n") ? "" : cur.hasSuffix("\n") ? "\n" : "\n\n"
-                // not atomic: an atomic write would replace a symlinked AGENTS.md with a plain file
                 try (cur + sep + pointer + "\n").write(to: agents, atomically: false, encoding: .utf8)
             }
         } else {
             try (pointer + "\n").write(to: agents, atomically: true, encoding: .utf8)
         }
+    }
+
+    private static func exclude(_ entry: String, known: [String], in git: URL) throws {
+        let info = git.appendingPathComponent("info", isDirectory: true)
+        try FileManager.default.createDirectory(at: info, withIntermediateDirectories: true)
+        let file = info.appendingPathComponent("exclude")
+        let cur = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        guard !cur.split(separator: "\n").contains(where: { known.contains($0.trimmingCharacters(in: .whitespaces)) }) else { return }
+        try (cur + (cur.isEmpty || cur.hasSuffix("\n") ? "" : "\n") + entry + "\n").write(to: file, atomically: false, encoding: .utf8)
     }
 }

@@ -70,7 +70,7 @@ The shell line is `cd '<project path>'`, followed by `&& <agent>` and the agent'
 
 In macOS defaults, domain `xyz.mackiec.cmd`, through `Prefs` in `Sources/Settings.swift`:
 
-- `projectsRoot`, `agent`, `terminal` and `setupDone` come from the first-run picker.
+- `projectsRoot`, `agent`, `terminal`, `todoStore` and `setupDone` come from the first-run picker. `todoStore` is `cmd` (the default) or `tern`.
 - `agentsPointer` turns the `AGENTS.md` line on or off.
 - `pinned` holds the pinned project paths, in pin order.
 - Other keys hold the last tab, chip choices, warning levels and mute.
@@ -81,19 +81,39 @@ In macOS defaults, domain `xyz.mackiec.cmd`, through `Prefs` in `Sources/Setting
 
 ## Where do to-dos and references live?
 
-They are stored as plain Markdown, one pair of files per scope.
+They are stored as plain Markdown, one pair of files per scope. Where a project's to-dos go is a setting (`todoStore`), so people who fork cmd can keep them however they like:
 
 | Scope | To-dos | References |
 |---|---|---|
 | Inbox (global) | `~/.cmd/todo.md` | `~/.cmd/refs.md` |
-| A project | `<project>/.cmd/todo.md` | `<project>/.cmd/refs.md` |
+| A project, cmd's own list (default) | `<project>/.cmd/todo.md` | `<project>/.cmd/refs.md` |
+| A project, Tern boards | `<project>/TODO.md` | `<project>/.cmd/refs.md` |
+
+The Inbox always uses cmd's own list: it isn't a project, so Tern has no board for it. Switching the setting doesn't move anything: cmd reads only the file the current setting names.
 
 ### What is the file format?
+
+cmd's own list:
 
 ```markdown
 # To-do
 - [ ] Fix the gallery lightbox · 2026-11-26
 - [x] Swap hero image · 2026-11-20 → 2026-11-24
+```
+
+A Tern board, the same layout Tern writes:
+
+```markdown
+## Todo
+
+- [ ] Fix the gallery lightbox
+  a note, or a `- [ ]` subtask, indented under its card
+
+## Doing
+
+## Done
+
+- [x] Swap hero image
 ```
 
 ```markdown
@@ -103,6 +123,8 @@ They are stored as plain Markdown, one pair of files per scope.
 ```
 
 - The parser accepts lines without dates (`- [ ] thing`), so agents and people can add items by hand.
+- On a board, `## ` headings are lanes, and a card is its `- [ ]` line plus the indented lines under it (notes and subtasks), which move and delete with it. Every unticked card is open, whichever lane it's in.
+- Tern shows a card's whole line as its title, so cmd writes no dates on a board. A new card goes at the bottom of the first lane that isn't Done. Ticking a card moves it to the top of the lane titled "Done", and unticking moves it to the top of the first other lane, as Tern does. A board with no Done lane gets its box ticked in place. A missing or empty `TODO.md` starts with Todo, Doing and Done lanes, as Tern's own new boards do.
 - Square brackets in a page title become parentheses, so the Markdown link stays valid: `[For UI]` → `(For UI)`.
 - If an agent edits the file while cmd shows it, cmd finds the item again by its text (to-dos) or link (references) before changing it, so it never edits the wrong line.
 - Lines cmd does not recognise are kept exactly as they are when it rewrites the file.
@@ -112,12 +134,16 @@ They are stored as plain Markdown, one pair of files per scope.
 
 cmd does two things in that repo:
 
-1. **Keeps `.cmd/` out of git.** It adds `.cmd/` to `.git/info/exclude`, git's local-only ignore list. That keeps the files out of git without adding a `.gitignore` change that would then need committing. Folders that aren't git repos skip this step.
-2. **Points agents at the files.** It appends this line to the repo's AGENTS.md. If the repo has no AGENTS.md, it creates one containing just this line. The "Notes for agents" switch in settings turns this step off.
+1. **Keeps its files out of git.** It adds `.cmd/` to `.git/info/exclude`, git's local-only ignore list. That keeps the files out of git without adding a `.gitignore` change that would then need committing. When cmd creates a project's `TODO.md` board, it adds `/TODO.md` there too. A `TODO.md` that already existed is the project's own, so cmd leaves git alone. Folders that aren't git repos skip this step.
+2. **Points agents at the files.** It appends one line to the repo's AGENTS.md. If the repo has no AGENTS.md, it creates one containing just this line. The "Notes for agents" switch in settings turns this step off. With cmd's own list:
 
    > Open to-dos and saved references for this project live in `.cmd/todo.md` and `.cmd/refs.md` (local only, not in git). Read them at the start of a session; add to them when asked.
 
-   That *is* a tracked change, and you commit it when you choose.
+   With Tern boards:
+
+   > Open to-dos for this project live in `TODO.md`, a Tern board: `## ` headings are lanes and cards are `- [ ]` items, ticked off into the Done lane. Saved references live in `.cmd/refs.md` (local only, not in git). Read them at the start of a session; add to them when asked.
+
+   After a switch, the next item cmd saves in a project swaps the other line for this one. If AGENTS.md already mentions the to-do file in its own words, cmd adds nothing. That *is* a tracked change, and you commit it when you choose.
 
 ### How are page titles fetched?
 

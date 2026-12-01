@@ -22,7 +22,7 @@ struct SetupView: View {
                 if firstRun {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Hello.").font(.system(size: 26, weight: .light))
-                        Text("cmd lists your projects and opens each one in a terminal with your coding agent ready. Three quick choices; change them any time from the gear in the footer.")
+                        Text("cmd lists your projects and opens each one in a terminal with your coding agent ready. Four quick choices; change them any time from the gear in the footer.")
                             .font(.system(size: 12)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -49,13 +49,20 @@ struct SetupView: View {
                     }
                 }
 
+                group("Project to-dos in") {
+                    ForEach(TodoStore.allCases) { s in
+                        Choice(title: s.name, hint: s.file, selected: prefs.todoStore == s) { prefs.todoStore = s }
+                    }
+                }
+
                 group("Notes for agents") {
                     Toggle(isOn: $prefs.agentsPointer) {
                         Text("Add a line to each project's AGENTS.md that points to its to-dos and links")
                             .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
                     }
                     .toggleStyle(.switch).controlSize(.mini)
-                    Text("The notes live in .cmd/ inside the project, kept out of git.")
+                    Text(prefs.todoStore == .tern ? "To-dos live in the project's TODO.md; links in .cmd/, kept out of git."
+                                                  : "The notes live in .cmd/ inside the project, kept out of git.")
                         .font(.system(size: 11)).foregroundStyle(Theme.muted)
                 }
             }
